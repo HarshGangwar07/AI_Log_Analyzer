@@ -1,5 +1,9 @@
 from fastapi import FastAPI, UploadFile, File
 from app.parser import parse_logs
+from app.database import engine, SessionLocal
+from app.models import Base, Log
+
+Base.metadata.create_all(bind = engine)
 
 app = FastAPI()
 
@@ -16,7 +20,19 @@ async def upload_logs(file: UploadFile = File(...)):
 
     parsed_logs = parse_logs(logs)
 
+    db = SessionLocal()
+    for log in parsed_logs:
+        if "timestamp" in log:
+            db_log = Log(
+                timestamp = log["timestamp"],
+                level = log['level'],
+                message = log['message']
+            )
+            db.add(db_log)
+    db.commit()
+    db.close()
+
     return {
-        "total_logs" : len(parsed_logs),
-        "sample" : parsed_logs[:5]
+        "message": "Logs are stored successfully",
+        "total_logs": len(parsed_logs)
     }
